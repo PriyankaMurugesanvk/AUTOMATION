@@ -1,0 +1,46 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+
+    auto_post: bool = False
+    timezone: str = "Asia/Kolkata"
+
+    meta_access_token: str = ""
+    instagram_business_account_id: str = "17841433054069724"
+    facebook_page_id: str = "1275229762342033"
+    graph_api_version: str = "v21.0"
+
+    sarvam_api_key: str = ""
+    sarvam_model: str = "sarvam-105b-conversations"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.1-flash-lite"
+
+    dailydev_token: str = ""
+
+    cloudinary_cloud_name: str = "daeznsmqt"
+    brand_name: str = "BEUP.DATEBRO"
+    brand_handle: str = "@beup_datebro"
+
+    google_client_secret_file: str = "client_secret.json"
+    google_token_file: str = "google_token.json"
+    google_sheet_id: str = ""
+    google_sheet_tab: str = "Posts"
+    notify_email: str = ""
+
+    wikimedia_contact: str = ""
+
+    def path(self, name: str) -> Path:
+        p = Path(name)
+        return p if p.is_absolute() else BACKEND_DIR / p
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
