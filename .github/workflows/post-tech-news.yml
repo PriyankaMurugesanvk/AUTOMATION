@@ -38,9 +38,9 @@ jobs:
       NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
       WIKIMEDIA_CONTACT: ${{ secrets.NOTIFY_EMAIL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -52,14 +52,15 @@ jobs:
       - name: Google login from secret
         env:
           GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
-        run: printf '%s' "$GOOGLE_TOKEN_JSON" > google_token.json
+        # Without this secret the run stops before posting, with a clear "not logged in" message
+        run: if [ -n "$GOOGLE_TOKEN_JSON" ]; then printf '%s' "$GOOGLE_TOKEN_JSON" > google_token.json; fi
 
       - name: Run
         run: python -m app.cli ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
 
       - name: Save run details (slides, caption, stories)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: run-${{ github.run_id }}
           path: backend/data/runs.json
