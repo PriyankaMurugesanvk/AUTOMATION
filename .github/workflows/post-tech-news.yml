@@ -3,10 +3,14 @@ name: Post tech news
 on:
   schedule:
     # GitHub uses UTC: 03:30 UTC = 9:00 AM IST, 11:30 UTC = 5:00 PM IST.
-    # GitHub can start scheduled runs late (often 5-30 minutes).
-    # The Sheet check stops a double post if a slot runs twice.
-    - cron: "30 3 * * *"
-    - cron: "30 11 * * *"
+    # GitHub often starts scheduled runs late or drops them, so each slot gets several tries
+    # (odd minutes are less busy). The first one that runs posts; the Sheet check makes the rest skip.
+    - cron: "33 3 * * *"   # 9:03 AM IST
+    - cron: "13,43 4 * * *" # 9:43, 10:13 AM IST
+    - cron: "13,43 5 * * *" # 10:43, 11:13 AM IST
+    - cron: "33 11 * * *"  # 5:03 PM IST
+    - cron: "13,43 12 * * *" # 5:43, 6:13 PM IST
+    - cron: "13,43 13 * * *" # 6:43, 7:13 PM IST
   workflow_dispatch:
     inputs:
       mode:

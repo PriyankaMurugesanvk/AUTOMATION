@@ -23,7 +23,7 @@ def main() -> int:
     if args.mode == "scheduled":
         run = scheduled_post(trigger="github-actions")
         if run is None:
-            print("Already posted this slot, nothing to do.")
+            print("Nothing to post: the slot is already posted, or it is before 9 AM.")
             return 0
     else:
         run = run_pipeline(args.mode, trigger="github-actions")

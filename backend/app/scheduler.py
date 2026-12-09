@@ -27,6 +27,10 @@ def slot_already_posted() -> bool:
 
 
 def scheduled_post(trigger: str = "schedule") -> dict | None:
+    # A late run after midnight would otherwise post the morning slot hours early
+    if now_local().hour < 9:
+        log.info("Before 9 AM, nothing to post yet")
+        return None
     try:
         if slot_already_posted():
             log.info("Slot %s already posted today, skipping", current_slot())
