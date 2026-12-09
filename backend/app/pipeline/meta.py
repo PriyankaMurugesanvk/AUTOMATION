@@ -42,6 +42,56 @@ class MetaClient:
         ig = self._call("GET", self.ig_id, params={"fields": "username"})
         return {"facebook_page": page.get("name"), "instagram": ig.get("username")}
 
+    def instagram_stats(self, limit: int = 20) -> dict:
+        """Likes and comments for recent posts, plus shares, saves, reach and views when the token
+        has instagram_manage_insights."""
+        posts = self._call(
+            "GET", f"{self.ig_id}/media",
+            params={"fields": "id,caption,timestamp,permalink,media_type,media_url,thumbnail_url,like_count,comments_count",
+                    "limit": limit},
+        )["data"]
+        missing = None
+        for p in posts:
+            p["title"] = (p.pop("caption", "") or "").split("\n", 1)[0]
+            p["image"] = p.pop("thumbnail_url", None) or p.pop("media_url", None)
+            if missing:
+                continue
+            try:
+                metrics = self._call("GET", f"{p['id']}/insights", params={"metric": "reach,saved,shares,views"})["data"]
+                p.update({m["name"]: m["values"][0]["value"] for m in metrics})
+            except RuntimeError as e:
+                if "(#10)" not in str(e):
+                    raise
+                missing = "instagram_manage_insights"
+        return {"posts": posts, "missing_permission": missing}
+
+    def facebook_stats(self, limit: int = 20) -> dict:
+        """Reactions, comments and shares for recent Page posts (needs pages_read_user_content)."""
+        try:
+            posts = self._call(
+                "GET", f"{self.page_id}/published_posts", token=self.page_token,
+                params={"fields": "id,message,created_time,permalink_url,full_picture,shares,"
+                                  "reactions.summary(true).limit(0),comments.summary(true).limit(0)",
+                        "limit": limit},
+            )["data"]
+        except RuntimeError as e:
+            if "(#10)" not in str(e):
+                raise
+            return {"posts": [], "missing_permission": "pages_read_user_content"}
+        return {
+            "posts": [{
+                "id": p["id"],
+                "title": (p.get("message") or "").split("\n", 1)[0],
+                "timestamp": p["created_time"],
+                "permalink": p.get("permalink_url"),
+                "image": p.get("full_picture"),
+                "reactions": p.get("reactions", {}).get("summary", {}).get("total_count", 0),
+                "comments": p.get("comments", {}).get("summary", {}).get("total_count", 0),
+                "shares": p.get("shares", {}).get("count", 0),
+            } for p in posts],
+            "missing_permission": None,
+        }
+
     def publish_instagram(self, image_urls: list[str], caption: str) -> dict:
         children = [
             self._call("POST", f"{self.ig_id}/media", data={"image_url": u, "is_carousel_item": "true"})["id"]

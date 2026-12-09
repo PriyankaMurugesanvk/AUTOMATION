@@ -7,6 +7,7 @@ import RunControls from './components/RunControls'
 import RunHistory from './components/RunHistory'
 import RunDetail from './components/RunDetail'
 import PostsTable from './components/PostsTable'
+import StatsPanel from './components/StatsPanel'
 
 export default function App() {
   const status = useQuery({ queryKey: ['status'], queryFn: api.status, refetchInterval: 5000 })
@@ -36,7 +37,7 @@ export default function App() {
       <StatusBar status={status.data} error={status.error} />
 
       <nav className="mb-4 flex gap-2 border-b border-slate-800">
-        {[['runs', 'Runs'], ['posts', 'Posted log']].map(([key, label]) => (
+        {[['runs', 'Runs'], ['stats', 'Likes & shares'], ['posts', 'Posted log']].map(([key, label]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -56,6 +57,8 @@ export default function App() {
             </div>
           )}
         </div>
+      ) : tab === 'stats' ? (
+        <StatsPanel />
       ) : (
         <PostsTable />
       )}

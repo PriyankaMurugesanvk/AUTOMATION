@@ -87,6 +87,17 @@ def posts():
         raise HTTPException(503, f"Could not read the Google Sheet: {e}") from e
 
 
+@app.get("/api/stats")
+def stats():
+    client = MetaClient()
+    try:
+        return {"instagram": client.instagram_stats(), "facebook": client.facebook_stats()}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(503, str(e)) from e
+    finally:
+        client.close()
+
+
 @app.get("/api/checks/meta")
 def check_meta():
     client = MetaClient()
