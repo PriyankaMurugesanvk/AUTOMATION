@@ -14,7 +14,7 @@ A code version of the n8n workflow `Tech News Automation - Complete (All-in-One)
 | Sanitize + Dedupe + Select | `pipeline/select.py` |
 | Sarvam / Gemini HTTP nodes, Parse + Validate, Apply Fact-Check | `httpx` + `tenacity` for Sarvam, `google-genai` for Gemini (`pipeline/ai.py`) |
 | Find Wikipedia Photo | `httpx` (`pipeline/images.py`) |
-| Build Cloudinary Slide URL, Add Cover and Closing Slides | `pipeline/slides.py` (gives the same URLs as n8n) |
+| Build Cloudinary Slide URL, Add Cover and Closing Slides | `pipeline/slides.py` (editorial style: full-colour photos, yellow brand tag, red buttons, white story panel) |
 | Meta Graph HTTP nodes | `httpx` (`pipeline/meta.py`) |
 | Google Sheets, Gmail nodes | `gspread`, `google-api-python-client` (`pipeline/google_services.py`) |
 | Post Failure Alert workflow | failure email in `pipeline/runner.py` |

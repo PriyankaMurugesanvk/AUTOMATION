@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     dailydev_token: str = ""
 
     cloudinary_cloud_name: str = "daeznsmqt"
+    # With a key and secret, photos are uploaded to Cloudinary instead of fetched by URL
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+    # Gemini model that checks a picture really shows what the story is about.
+    # gemini-3.5-flash judges better but its free tier allows only 20 checks a day
+    vision_model: str = "gemini-3.1-flash-lite"
     brand_name: str = "BEUP.DATEBRO"
     brand_handle: str = "@beup_datebro"
 
