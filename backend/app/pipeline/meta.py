@@ -92,16 +92,31 @@ class MetaClient:
             "missing_permission": None,
         }
 
+    def _wait_until_ready(self, container_id: str, timeout: int = 120) -> None:
+        """Instagram downloads and processes each image first; publishing before that fails."""
+        deadline = time.monotonic() + timeout
+        while True:
+            status = self._call("GET", container_id, params={"fields": "status_code"}).get("status_code")
+            if status == "FINISHED":
+                return
+            if status in ("ERROR", "EXPIRED"):
+                raise RuntimeError(f"Instagram could not process media {container_id}: {status}")
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"Instagram was still processing media {container_id} after {timeout}s")
+            time.sleep(3)
+
     def publish_instagram(self, image_urls: list[str], caption: str) -> dict:
         children = [
             self._call("POST", f"{self.ig_id}/media", data={"image_url": u, "is_carousel_item": "true"})["id"]
             for u in image_urls
         ]
-        time.sleep(3)  # let the item containers finalize
+        for child in children:
+            self._wait_until_ready(child)
         container = self._call(
             "POST", f"{self.ig_id}/media",
             data={"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption},
         )["id"]
+        self._wait_until_ready(container)
         post_id = self._call("POST", f"{self.ig_id}/media_publish", data={"creation_id": container})["id"]
         permalink = self._call("GET", post_id, params={"fields": "permalink"}).get("permalink", "")
         return {"post_id": post_id, "permalink": permalink}
