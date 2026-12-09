@@ -181,11 +181,14 @@ def run_pipeline(mode: Mode = "preview", trigger: str = "manual") -> dict:
             {"date": run["date"], "time_slot": run["time_slot"], "platform": p, "post_id": d.get("post_id", ""),
              "permalink": d.get("permalink", ""), "headlines_used": headlines, "links_used": links}
             for p, d in (("Instagram", ig), ("Facebook", fb))
+            # Only platforms that really posted: a row marks the slot as done for the next scheduled try
+            if d.get("post_id")
         ]
         try:
-            google_services.append_posts(rows)
-            run["result"]["sheet_logged"] = True
-            step("Log to Google Sheet", "2 rows added")
+            if rows:
+                google_services.append_posts(rows)
+                run["result"]["sheet_logged"] = True
+            step("Log to Google Sheet", f"{len(rows)} rows added")
         except Exception as e:  # noqa: BLE001 - the post is live; report it in the email instead
             step("Log to Google Sheet", f"FAILED: {e}")
 

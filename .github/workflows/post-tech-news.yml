@@ -37,6 +37,9 @@ jobs:
       SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       DAILYDEV_TOKEN: ${{ secrets.DAILYDEV_TOKEN }}
+      CLOUDINARY_CLOUD_NAME: automationwithcode
+      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
       GOOGLE_TOKEN_FILE: google_token.json
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
