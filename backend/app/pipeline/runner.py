@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from ..config import BACKEND_DIR
+from ..config import BACKEND_DIR, get_settings
 from . import ai, google_services, slides
 from .feeds import fetch_all_articles
 from .images import add_images
@@ -56,22 +56,35 @@ def is_running() -> bool:
     return _lock.locked()
 
 
+NUMBERS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"]
+
+
 def build_caption(stories: list[dict]) -> str:
     first = stories[0]
+    handle = get_settings().brand_handle
     numbered = "\n\n".join(
-        f"{s['slide_number']}. {s['headline']}\n{s['what']}"
+        f"{NUMBERS[i] if i < len(NUMBERS) else s['slide_number']} {s.get('emoji') or '📰'} {s['headline']}\n"
+        f"{s.get('caption_line') or s['what']}"
         + (f"\nSource: {s['link']}" if s["source"].endswith("via daily.dev") else "")
-        for s in stories
+        for i, s in enumerate(stories)
     )
     lead = first.get("post_hook") or "Today's top 5 tech stories"
-    question = f"{first['post_question']}\n\n" if first.get("post_question") else ""
+    question = f"💬 {first['post_question']}\nTell us in the comments 👇\n\n" if first.get("post_question") else ""
     tags = list(dict.fromkeys([t for s in stories for t in s.get("hashtags", [])] + ["#TechNews", "#Technology"]))[:8]
     credits = [
         f"{s['slide_number']}: {s['photo_credit'].removeprefix('Photo: ')}"
         for s in stories if s.get("has_photo") and s.get("photo_credit")
     ]
-    photo_line = f"Photos from Wikimedia Commons (story {'; '.join(credits)})\n\n" if credits else ""
-    return f"{lead}\n\n{numbered}\n\n{question}Save this post and share it with a friend.\n\n{photo_line}{' '.join(tags)}"
+    photo_line = f"Photos: {'; '.join(credits)}\n\n" if credits else ""
+    return (
+        f"⚡ {lead}\n\n"
+        f"Today's top 5 tech stories, explained in simple words. Swipe 👉\n\n"
+        f"{numbered}\n\n"
+        f"{question}"
+        f"🔖 Save this post for later\n📤 Share it with a friend who loves tech\n"
+        f"👉 Follow {handle} for daily tech news at 9 AM and 5 PM\n\n"
+        f"{photo_line}{' '.join(tags)}"
+    )
 
 
 def _success_email(run: dict) -> tuple[str, str]:
@@ -139,7 +152,8 @@ def run_pipeline(mode: Mode = "preview", trigger: str = "manual") -> dict:
         step("Write stories", f"AI chose {len(stories)} stories")
 
         stories = ai.fact_check(stories)
-        step("Fact-check", "5 stories passed")
+        fixed = sum(1 for s in stories if s.get("rewritten"))
+        step("Fact-check", "5 stories passed" + (f" ({fixed} fixed after the first check)" if fixed else ""))
 
         stories = add_images(stories)
         step("Find images", f"{sum(1 for s in stories if s['photo_url'])} of 5 stories have a picture")

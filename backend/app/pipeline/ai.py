@@ -129,59 +129,108 @@ def write_stories(shortlist: list[dict], recent: list[str]) -> list[dict]:
         raise RuntimeError(f"The AI did not return 5 complete stories (got {len(chosen)}), so nothing was posted.")
 
     first = chosen[0][1]
-    stories = []
-    for i, (a, e) in enumerate(chosen):
-        what, how, why = _limit_words(e["what"], 30), _limit_words(e["how"], 44), _limit_words(e["why"], 30)
-        country = str(e.get("country") or "").strip().upper()
-        wiki = e.get("wiki") if isinstance(e.get("wiki"), list) else [e.get("wiki")]
-        stories.append({
-            **a,
-            "slide_number": i + 1,
-            "headline": re.sub(r"\.\.\.$", "", _limit_words(e["headline"], 10)),
-            "what": what, "how": how, "why": why,
-            "summary": f"{what}\n\nHow it works: {how}\n\nWhy it matters: {why}",
-            "hashtags": [t for t in (e.get("hashtags") or []) if isinstance(t, str) and re.fullmatch(r"#[A-Za-z0-9_]+", t)][:2],
-            "post_hook": _limit_words(first.get("hook"), 12),
-            "post_question": _limit_words(first.get("question"), 18),
-            "topic": e.get("topic"),
-            "country": country if re.fullmatch(r"[A-Z]{2}", country) else "",
-            "wiki": [t.strip()[:80] for t in wiki if isinstance(t, str) and t.strip()][:2],
-        })
-    return stories
+    return [_story(a, e, i + 1, first) for i, (a, e) in enumerate(chosen)]
 
 
-def fact_check(stories: list[dict]) -> list[dict]:
-    """Keep only the stories the checker says the article supports; need 5 to post."""
+def _story(article: dict, e: dict, slide_number: int, first: dict) -> dict:
+    """One story as the rest of the pipeline uses it, from the AI's JSON for it."""
+    what, how, why = _limit_words(e["what"], 30), _limit_words(e["how"], 44), _limit_words(e["why"], 30)
+    country = str(e.get("country") or "").strip().upper()
+    # One emoji for the caption: a short run of symbols, no letters or digits
+    emoji = str(e.get("emoji") or "").strip()
+    emoji = emoji if 0 < len(emoji) <= 4 and not re.search(r"[A-Za-z0-9]", emoji) else ""
+    wiki = e.get("wiki") if isinstance(e.get("wiki"), list) else [e.get("wiki")]
+    return {
+        **article,
+        "slide_number": slide_number,
+        "headline": re.sub(r"\.\.\.$", "", _limit_words(e["headline"], 10)),
+        "what": what, "how": how, "why": why,
+        "summary": f"{what}\n\nHow it works: {how}\n\nWhy it matters: {why}",
+        "caption_line": _limit_words(e.get("caption") or what, 26),
+        "emoji": emoji,
+        "hashtags": [t for t in (e.get("hashtags") or []) if isinstance(t, str) and re.fullmatch(r"#[A-Za-z0-9_]+", t)][:2],
+        "post_hook": _limit_words(first.get("hook"), 12),
+        "post_question": _limit_words(first.get("question"), 18),
+        "topic": e.get("topic"),
+        "country": country if re.fullmatch(r"[A-Z]{2}", country) else "",
+        "wiki": [t.strip()[:80] for t in wiki if isinstance(t, str) and t.strip()][:2],
+    }
+
+
+def rewrite_stories(rejected: list[tuple[dict, str]]) -> list[dict]:
+    """Ask the writer to fix stories the fact-check rejected, using the checker's reasons."""
+    user = (
+        "The fact-checker rejected these stories. Rewrite each one so every fact matches its article exactly, "
+        "keeping the same simple style. Use the same \"article\" numbers. Do not include \"hook\" or \"question\".\n\n"
+        + "\n\n".join(
+            f"[{i + 1}] Source: {s['source']}\nTitle: {s['title']}\nDetails: {s['snippet']}\n"
+            f"Rejected slide: {s['headline']}. {s['summary']}\nCaption line: {s['caption_line']}\nProblem: {problem}"
+            for i, (s, problem) in enumerate(rejected)
+        )
+    )
+    parsed = extract_json_array(_ask(WRITE_PROMPT, user, 0.3, "headline")) or []
+    fixed = []
+    for entry in parsed:
+        try:
+            idx = int(entry.get("article")) - 1
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0 <= idx < len(rejected) and all(entry.get(k) for k in ("headline", "what", "how", "why")):
+            original = rejected[idx][0]
+            fixed.append({**_story(original, entry, original["slide_number"], {}), "rewritten": True})
+    return fixed
+
+
+def _check(stories: list[dict]) -> dict[int, str | None]:
+    """Fact-check verdicts by position in the list: None when the story passed, else the problem."""
     user = "\n\n".join(
         f"[{k + 1}] Article title: {s['title']}\nArticle text: {s['snippet']}\nSlide headline: {s['headline']}\nSlide text: {s['summary']}"
+        f"\nCaption line: {s['caption_line']}"
         + (f"\nCover line: {s['post_hook']}" if k == 0 and s.get("post_hook") else "")
         for k, s in enumerate(stories)
     )
     verdicts = extract_json_array(_ask(CHECK_PROMPT, user, 0.1, "story"))
     if verdicts is None:
         raise RuntimeError("The fact-check did not return a result, so nothing was posted.")
-    verdicts = [v for v in verdicts if isinstance(v, dict)]
-
-    passed_numbers = set()
+    result: dict[int, str | None] = {k: "no verdict" for k in range(len(stories))}
     for v in verdicts:
         try:
-            if v.get("ok") is True:
-                passed_numbers.add(int(v.get("story")))
-        except (TypeError, ValueError):
-            pass
-    passed = [s for i, s in enumerate(stories) if i + 1 in passed_numbers][:5]
-    if len(passed) < 5:
-        problems = "; ".join(f"#{v.get('story')}: {v.get('problem')}" for v in verdicts if v.get("ok") is not True)
-        raise RuntimeError(f"Only {len(passed)} stories passed the fact-check, so nothing was posted. {problems}")
+            k = int(v.get("story")) - 1
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0 <= k < len(stories):
+            result[k] = None if v.get("ok") is True else str(v.get("problem") or "rejected")
+    return result
 
-    # The cover line and question were written about the first story, so only keep them if it passed
-    first_passed = passed[0] is stories[0]
+
+def fact_check(stories: list[dict]) -> list[dict]:
+    """Keep only the stories the checker says the article supports. If fewer than 5 pass, the writer
+    fixes the rejected ones once, using the checker's reasons, and those are checked again. Need 5 to post."""
+    verdicts = _check(stories)
+    passed = {k: s for k, s in enumerate(stories) if verdicts[k] is None}
+    if len(passed) < 5:
+        rejected = [(stories[k], problem) for k, problem in verdicts.items() if problem is not None]
+        fixed = rewrite_stories(rejected)
+        if fixed:
+            again = _check(fixed)
+            for j, s in enumerate(fixed):
+                if again[j] is None:
+                    passed[s["slide_number"] - 1] = s
+                else:
+                    verdicts[s["slide_number"] - 1] = again[j]
+    ordered = [passed[k] for k in sorted(passed)][:5]
+    if len(ordered) < 5:
+        problems = "; ".join(f"#{k + 1}: {p}" for k, p in verdicts.items() if p is not None and k not in passed)
+        raise RuntimeError(f"Only {len(ordered)} stories passed the fact-check, so nothing was posted. {problems}")
+
+    # The cover line and question were written about the first story, so only keep them if it passed as written
+    first_passed = ordered[0] is stories[0]
     return [
         {
             **s,
             "slide_number": i + 1,
-            "post_hook": s["post_hook"] if first_passed else passed[0]["headline"],
-            "post_question": s["post_question"] if first_passed else "",
+            "post_hook": stories[0]["post_hook"] if first_passed else ordered[0]["headline"],
+            "post_question": stories[0]["post_question"] if first_passed else "",
         }
-        for i, s in enumerate(passed)
+        for i, s in enumerate(ordered)
     ]

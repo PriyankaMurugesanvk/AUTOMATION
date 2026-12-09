@@ -2,7 +2,7 @@
 
 Order of preference:
   1. a photo of the exact company, product or event (Wikipedia, Commons, the company's own site)
-  2. the company's CEO or founder (from Wikidata; for a product, the company that makes it)
+  2. the company's current CEO (from Wikidata; for a product, the company that makes it)
   3. the product's or company's logo, shown large
   4. a general photo of the same kind of technology (server room, chip, robot)
   5. the country's flag
@@ -30,6 +30,8 @@ NOT_A_PHOTO = re.compile(
     r"comparison|most popular|market share|vs|versus|tables?|timeline|flowchart|scheme|schema)\b",
     re.I,
 )
+# Words left out when checking that a company is named in a story ("Apple Inc." only needs "Apple")
+COMPANY_WORDS = {"inc", "corporation", "corp", "company", "co", "ltd", "llc", "plc", "group", "the", "holdings"}
 CHECK_GAP = 4.2  # seconds between picture checks (free tier: 15 a minute)
 # Picture checks per story, to keep the run short and inside the free Gemini quota
 EXACT_CHECKS, RELATED_CHECKS = 6, 3
@@ -290,10 +292,17 @@ class ImageFinder:
         ids = [((c.get("mainsnak") or {}).get("datavalue") or {}).get("value", {}).get("id") for c in claims]
         return [i for i in ids if i]
 
-    def leader_photo(self, topic: str) -> dict | None:
-        """Photo of the current CEO (else a founder) of the company the story is about."""
+    def leader_photo(self, topic: str, story_text: str = "") -> dict | None:
+        """Photo of the current CEO of the company the story is about. The company must
+        be named in the story: an iPhone-case story from another brand must not show Apple's founder."""
+        text_words = set(re.findall(r"[a-z0-9]+", story_text.lower()))
         for entity in self.subject_entities(topic):
-            for prop in ("P169", "P112"):
+            name = ((entity.get("sitelinks") or {}).get("enwiki") or {}).get("title", "")
+            name_words = {w for w in re.findall(r"[a-z0-9]+", re.sub(r"\(.*?\)", "", name.lower())) if w not in COMPANY_WORDS}
+            if story_text and not (name_words and name_words <= text_words):
+                continue
+            # Current CEO only: founders can have left long ago (Apple's Steve Wozniak)
+            for prop in ("P169",):
                 for person_id in self._current_people(entity, prop)[:3]:
                     person = self._wikidata_entity("claims|sitelinks", ids=person_id)
                     # Only people: Wikidata also lists companies as "founders" of their products
@@ -345,8 +354,8 @@ class ImageFinder:
         return None
 
     def find_photo(self, story: dict, used: set[str]) -> dict | None:
-        """A photo of the story's own subject: a Wikipedia or Commons photo of it, else the company's CEO
-        or founder, else the company's own site image. Only an EXACT grade counts for searched photos."""
+        """A photo of the story's own subject: a Wikipedia or Commons photo of it, else the company's
+        current CEO, else the company's own site image. Only an EXACT grade counts for searched photos."""
         topics = [t for t in (story.get("wiki") or []) if t][:2]
 
         def searched():
@@ -358,9 +367,10 @@ class ImageFinder:
         photo = self._first_graded(searched(), story, used, ("EXACT",), EXACT_CHECKS)
         if photo:
             return photo
-        # The CEO or founder comes from Wikidata's own records, so no check is needed
+        # The CEO comes from Wikidata's own records, so no check is needed
+        story_text = " ".join(str(story.get(k) or "") for k in ("title", "snippet", "headline", "what"))
         for topic in topics[:1]:
-            leader = self.leader_photo(topic)
+            leader = self.leader_photo(topic, story_text)
             if leader and leader["url"] not in used:
                 hosted = self._hosted(leader, "LEADER")
                 if hosted:
