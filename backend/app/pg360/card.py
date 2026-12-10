@@ -1,7 +1,7 @@
 """One 1080x1350 PG360 post image, drawn by Cloudinary from the layers in its URL
 (same helpers as the tech news slides), in the colours of the PG360 brochures."""
 from ..pipeline.slides import box, chip, js_round, line_count, slide_url, text
-from .knowledge import PHONE, WEBSITE
+from .knowledge import EMAIL, PHONE, WEBSITE
 
 RUST = "B5532E"     # product brochure
 TEAL = "1F6F66"     # security brochure
@@ -20,7 +20,7 @@ STYLE = {
     "greeting": (RUST, "GREETINGS"),
 }
 X, W = 70, 940
-FOOTER_H = 120
+FOOTER_H = 150
 # PG360 logo, uploaded once to our Cloudinary as public id "pg360/logo"
 LOGO_ID = "pg360:logo"
 LOGO, LOGO_Y = 120, 48
@@ -32,10 +32,12 @@ def height(s, size, gap, width=W, bold=False) -> int:
 
 
 def _footer(handle: str) -> list[str]:
+    """Phone and email on the first line, website and handle on the second."""
     return [
         box(1080, FOOTER_H, 0, 0, INK, g="south"),
-        text(f"{WEBSITE}   ·   {PHONE}", 28, WHITE, X, 44, bold=True, g="south_west"),
-        text(handle, 26, PEACH, X, 46, g="south_east"),
+        text(f"{PHONE}   ·   {EMAIL}", 28, WHITE, X, 86, bold=True, g="south_west"),
+        text(WEBSITE, 26, PEACH, X, 38, bold=True, g="south_west"),
+        text(handle, 26, PEACH, X, 38, g="south_east"),
     ]
 
 

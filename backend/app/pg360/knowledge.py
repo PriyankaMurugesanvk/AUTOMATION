@@ -4,9 +4,9 @@ The AI only ever sees one of these topics at a time, so it cannot claim a featur
 Roadmap items keep their exact status from the PDF ("Coming soon", "Planned", "In development").
 """
 
-WEBSITE = "pg360.software"
-PHONE = "+91 63834 34721"
-EMAIL = "contact@pg360.software"
+WEBSITE = "https://pg360.software/"
+PHONE = "+91 63839 49850"
+EMAIL = "pg360software@gmail.com"
 TAGLINE = "Run your PG like a five-star property."
 
 # kind: feature | security | update (roadmap / why PG360 / devices)

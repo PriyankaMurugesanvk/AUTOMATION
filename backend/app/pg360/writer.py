@@ -77,7 +77,7 @@ def build_caption(post: dict) -> str:
     return (
         f"{post['caption']}\n\n"
         f"✨ {TAGLINE}\n"
-        f"🌐 {WEBSITE}\n📞 WhatsApp: {PHONE}\n✉️ {EMAIL}\n"
+        f"📞 Call / WhatsApp: {PHONE}\n✉️ Email: {EMAIL}\n🌐 Website: {WEBSITE}\n"
         f"👉 Follow {handle} for daily PG management tips and updates\n\n"
         f"{' '.join(post['hashtags'])}"
     )
