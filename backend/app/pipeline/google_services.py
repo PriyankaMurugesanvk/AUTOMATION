@@ -55,10 +55,10 @@ def append_posts(rows: list[dict], tab: str | None = None, columns: list[str] | 
     ws.append_rows([[str(r.get(col, "")) for col in header] for r in rows], value_input_option="RAW")
 
 
-def send_email(subject: str, html_body: str) -> None:
+def send_email(subject: str, html_body: str, to: str | None = None) -> None:
     s = get_settings()
     msg = MIMEText(html_body, "html", "utf-8")
-    msg["to"] = s.notify_email
+    msg["to"] = to or s.notify_email
     msg["subject"] = subject
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service = build("gmail", "v1", credentials=credentials(), cache_discovery=False)
