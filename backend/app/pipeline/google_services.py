@@ -16,15 +16,16 @@ SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/gmail.send",
 ]
+SEND_ONLY_SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
 SHEET_COLUMNS = ["date", "time_slot", "platform", "post_id", "permalink", "headlines_used", "links_used"]
 
 
-def credentials() -> Credentials:
+def credentials(token_name: str | None = None, scopes: list[str] = SCOPES) -> Credentials:
     s = get_settings()
-    token_file = s.path(s.google_token_file)
+    token_file = s.path(token_name or s.google_token_file)
     if not token_file.exists():
         raise RuntimeError("Google is not logged in. Run: python -m app.google_login")
-    creds = Credentials.from_authorized_user_file(str(token_file), SCOPES)
+    creds = Credentials.from_authorized_user_file(str(token_file), scopes)
     if not creds.valid and creds.expired and creds.refresh_token:
         creds.refresh(Request())
         token_file.write_text(creds.to_json(), encoding="utf-8")
@@ -55,11 +56,13 @@ def append_posts(rows: list[dict], tab: str | None = None, columns: list[str] | 
     ws.append_rows([[str(r.get(col, "")) for col in header] for r in rows], value_input_option="RAW")
 
 
-def send_email(subject: str, html_body: str, to: str | None = None) -> None:
+def send_email(subject: str, html_body: str, to: str | None = None, sender_token: str | None = None) -> None:
+    """Send from the main Google login, or from another account's send-only login (sender_token)."""
     s = get_settings()
     msg = MIMEText(html_body, "html", "utf-8")
     msg["to"] = to or s.notify_email
     msg["subject"] = subject
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
-    service = build("gmail", "v1", credentials=credentials(), cache_discovery=False)
+    creds = credentials(sender_token, SEND_ONLY_SCOPES) if sender_token else credentials()
+    service = build("gmail", "v1", credentials=creds, cache_discovery=False)
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
