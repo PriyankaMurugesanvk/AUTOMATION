@@ -1,7 +1,7 @@
 """One 1080x1350 PG360 post image, drawn by Cloudinary from the layers in its URL
 (same helpers as the tech news slides), in the colours of the PG360 brochures."""
 from ..pipeline.slides import box, chip, js_round, line_count, slide_url, text
-from .knowledge import PHONE, WEBSITE
+from .knowledge import EMAIL, PHONE, WEBSITE
 
 RUST = "B5532E"     # product brochure
 TEAL = "1F6F66"     # security brochure
@@ -20,7 +20,10 @@ STYLE = {
     "greeting": (RUST, "GREETINGS"),
 }
 X, W = 70, 940
-FOOTER_H = 120
+FOOTER_H = 150
+# PG360 logo, uploaded once to our Cloudinary as public id "pg360/logo"
+LOGO_ID = "pg360:logo"
+LOGO, LOGO_Y = 120, 48
 
 
 def height(s, size, gap, width=W, bold=False) -> int:
@@ -29,17 +32,26 @@ def height(s, size, gap, width=W, bold=False) -> int:
 
 
 def _footer(handle: str) -> list[str]:
+    """Phone and email on the first line, website and handle on the second."""
     return [
         box(1080, FOOTER_H, 0, 0, INK, g="south"),
-        text(f"{WEBSITE}   ·   {PHONE}", 28, WHITE, X, 44, bold=True, g="south_west"),
-        text(handle, 26, PEACH, X, 46, g="south_east"),
+        text(f"{PHONE}   ·   {EMAIL}", 28, WHITE, X, 86, bold=True, g="south_west"),
+        text(WEBSITE, 26, PEACH, X, 38, bold=True, g="south_west"),
+        text(handle, 26, PEACH, X, 38, g="south_east"),
     ]
 
 
+def _logo(g: str) -> str:
+    return f"l_{LOGO_ID}/c_scale,w_{LOGO}/r_max/fl_layer_apply,g_{g},x_{X},y_{LOGO_Y}"
+
+
 def _wordmark(color=WHITE, sub=PEACH) -> list[str]:
+    """Logo in the top-left corner, with the name beside it."""
+    x = X + LOGO + 24
     return [
-        text("PG360", 60, color, X, 64, bold=True),
-        text("PG & HOSTEL MANAGEMENT", 20, sub, X, 136, bold=True),
+        _logo("north_west"),
+        text("PG360", 52, color, x, LOGO_Y + 16, bold=True),
+        text("PG & HOSTEL MANAGEMENT", 20, sub, x, LOGO_Y + 78, bold=True),
     ]
 
 
@@ -50,7 +62,7 @@ def greeting_card(post: dict, handle: str) -> str:
     layers = [
         box(1080, 16, 0, 0, GOLD),
         *_wordmark(),
-        *chip("GREETINGS", X, 64, 22, GOLD, INK, "north_east"),
+        *chip("GREETINGS", X, y - 140, 22, GOLD, INK),
         box(120, 8, X, y - 50, GOLD),
         text(post["headline"], head_size, WHITE, X, y, bold=True, w=W, spacing=js_round(head_size * 0.1)),
     ]
@@ -70,7 +82,8 @@ def post_card(post: dict, kind: str, status: str | None, handle: str) -> str:
     # Biggest type that fits: coloured band with the headline, cream panel with subline and points
     for head, body in ((76, 40), (68, 36), (60, 34), (54, 30)):
         head_h = height(post["headline"], head, 0.1, bold=True)
-        band = max(560, 230 + head_h + 70)
+        # Room above the headline for the logos and the label chip
+        band = max(560, 320 + head_h + 70)
         sub_h = height(post["subline"], body, 0.3) if post.get("subline") else 0
         pts_h = sum(height(p, body, 0.3, W - 60) + 36 for p in post["points"])
         if band + 70 + sub_h + 50 + pts_h + FOOTER_H + 40 <= 1350:
@@ -79,7 +92,7 @@ def post_card(post: dict, kind: str, status: str | None, handle: str) -> str:
     layers = [
         box(1080, band, 0, 0, color),
         *_wordmark(),
-        *chip(label, X, 70, 22, WHITE, color, "north_east"),
+        *chip(label, X, band - 70 - head_h - 72, 22, WHITE, color),
         text(post["headline"], head, WHITE, X, band - 70 - head_h, bold=True, w=W, spacing=js_round(head * 0.1)),
     ]
     y = band + 70
