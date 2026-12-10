@@ -68,6 +68,32 @@ Or run `start.bat` to start both.
 
 Command line: `python -m app.cli preview | scheduled | publish`.
 
+## PG360 company account
+A second, separate posting stream for **PG360** (Instagram `@pg360_official`, Facebook Page `PG360`,
+id `1566955163157397`): one single-image post at **10 AM** and one at **6 PM IST**.
+
+- What gets posted (`app/pg360/calendar.py`): greetings on festival / national days (10 AM slot), otherwise
+  10 AM rotates daily tip → feature spotlight → security spotlight, and 6 PM rotates product update → security.
+  No topic repeats within 14 days. Lunar festival dates (`LUNAR_GREETINGS`) must be updated each year.
+- Content comes only from `app/pg360/knowledge.py` (copied from the PG360 Client Overview and Security PDFs).
+  The AI sees one topic at a time; a post with numbers not in the facts, or a roadmap item without its
+  "Coming soon / Planned / In development" status, is rejected.
+- Image: `app/pg360/card.py`, Cloudinary, in the brochure colours (rust for product, teal for security).
+- Log: the `PG360 Posts` tab of the same Google Sheet (created automatically).
+
+Setup:
+1. PG360 Instagram must be a Business account linked to the PG360 Facebook Page.
+2. Graph API Explorer → permissions `pages_show_list, pages_read_engagement, pages_manage_posts,
+   pages_manage_metadata, pages_read_user_content, instagram_basic, instagram_content_publish,
+   instagram_manage_insights, instagram_manage_comments, business_management` → Generate token (pick PG360 and
+   pg360_official) → Access Token Debugger → Extend. Put it in `backend/.env` as `PG360_META_ACCESS_TOKEN`.
+3. `python -m app.cli pg360 check` → copy the printed `instagram_business_account_id` to
+   `PG360_INSTAGRAM_BUSINESS_ACCOUNT_ID`.
+4. `python -m app.cli pg360 preview --type feature` (also `daily`, `security`, `update`, `greeting`) and check the image.
+5. GitHub: add secrets `PG360_META_ACCESS_TOKEN`, `PG360_INSTAGRAM_BUSINESS_ACCOUNT_ID` (the shared secrets are
+   already there). Run "Post PG360" with `check`, then `preview`. Turn on the schedule with the repository
+   **variable** `PG360_AUTO_POST=true` (Settings → Secrets and variables → Actions → Variables).
+
 ## Posting safety
 - `AUTO_POST=false` by default, so nothing posts on a schedule. **Switch n8n off before you set `AUTO_POST=true`**, or both will post.
 - **Preview** in the dashboard runs everything except posting, the Sheet log and the email.

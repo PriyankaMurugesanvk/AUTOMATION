@@ -42,6 +42,15 @@ class Settings(BaseSettings):
 
     wikimedia_contact: str = ""
 
+    # PG360 company account: its own Meta token and IDs, so it can never post to the tech news account.
+    # AI, Cloudinary and Google settings above are shared.
+    pg360_auto_post: bool = False
+    pg360_meta_access_token: str = ""
+    pg360_facebook_page_id: str = "1566955163157397"
+    pg360_instagram_business_account_id: str = ""
+    pg360_brand_handle: str = "@pg360_official"
+    pg360_sheet_tab: str = "PG360 Posts"
+
     def path(self, name: str) -> Path:
         p = Path(name)
         return p if p.is_absolute() else BACKEND_DIR / p
