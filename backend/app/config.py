@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     pg360_instagram_business_account_id: str = ""
     pg360_brand_handle: str = "@pg360_official"
     pg360_sheet_tab: str = "PG360 Posts"
+    # Success and failure emails for every PG360 post
+    pg360_notify_email: str = "pg360software@gmail.com"
 
     def path(self, name: str) -> Path:
         p = Path(name)

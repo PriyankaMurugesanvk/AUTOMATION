@@ -171,7 +171,7 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
             raise RuntimeError(" | ".join(errors))
 
         run["status"] = "published"
-        google_services.send_email(*_success_email(run))
+        google_services.send_email(*_success_email(run), to=s.pg360_notify_email)
         step("Send email", "success email sent")
         return run
 
@@ -182,7 +182,7 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
         log.error("PG360 run %s failed: %s\n%s", run["id"], e, traceback.format_exc())
         if mode == "publish":
             try:
-                google_services.send_email(*_failure_email(run))
+                google_services.send_email(*_failure_email(run), to=s.pg360_notify_email)
             except Exception as mail_error:  # noqa: BLE001
                 log.error("Could not send the failure email: %s", mail_error)
         return run
