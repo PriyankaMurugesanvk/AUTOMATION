@@ -11,12 +11,15 @@ log = logging.getLogger(__name__)
 
 
 class MetaClient:
-    def __init__(self) -> None:
+    """Defaults to the tech news account; pass token and IDs to post to another account (PG360)."""
+
+    def __init__(self, token: str | None = None, ig_id: str | None = None, page_id: str | None = None) -> None:
         s = get_settings()
-        self.ig_id = s.instagram_business_account_id
-        self.page_id = s.facebook_page_id
+        token = token if token is not None else s.meta_access_token
+        self.ig_id = ig_id if ig_id is not None else s.instagram_business_account_id
+        self.page_id = page_id if page_id is not None else s.facebook_page_id
         self.base = f"https://graph.facebook.com/{s.graph_api_version}"
-        self.client = httpx.Client(timeout=120, headers={"Authorization": f"Bearer {s.meta_access_token}"})
+        self.client = httpx.Client(timeout=120, headers={"Authorization": f"Bearer {token}"})
         self._page_token: str | None = None
 
     def close(self) -> None:
@@ -41,6 +44,12 @@ class MetaClient:
         page = self._call("GET", self.page_id, params={"fields": "name"})
         ig = self._call("GET", self.ig_id, params={"fields": "username"})
         return {"facebook_page": page.get("name"), "instagram": ig.get("username")}
+
+    def linked_instagram(self) -> dict | None:
+        """The Instagram business account linked to the Page, or None if it is not linked yet."""
+        return self._call(
+            "GET", self.page_id, params={"fields": "name,instagram_business_account{id,username}"}
+        ).get("instagram_business_account")
 
     def instagram_stats(self, limit: int = 20) -> dict:
         """Likes and comments for recent posts, plus shares, saves, reach and views when the token
@@ -131,5 +140,19 @@ class MetaClient:
             "POST", f"{self.page_id}/feed", token=token,
             data={"message": caption, "attached_media": json.dumps([{"media_fbid": i} for i in photo_ids])},
         )["id"]
+        permalink = self._call("GET", post_id, token=token, params={"fields": "permalink_url"}).get("permalink_url", "")
+        return {"post_id": post_id, "permalink": permalink}
+
+    def publish_instagram_image(self, image_url: str, caption: str) -> dict:
+        container = self._call("POST", f"{self.ig_id}/media", data={"image_url": image_url, "caption": caption})["id"]
+        self._wait_until_ready(container)
+        post_id = self._call("POST", f"{self.ig_id}/media_publish", data={"creation_id": container})["id"]
+        permalink = self._call("GET", post_id, params={"fields": "permalink"}).get("permalink", "")
+        return {"post_id": post_id, "permalink": permalink}
+
+    def publish_facebook_image(self, image_url: str, caption: str) -> dict:
+        token = self.page_token
+        r = self._call("POST", f"{self.page_id}/photos", token=token, data={"url": image_url, "caption": caption})
+        post_id = r.get("post_id") or r["id"]
         permalink = self._call("GET", post_id, token=token, params={"fields": "permalink_url"}).get("permalink_url", "")
         return {"post_id": post_id, "permalink": permalink}

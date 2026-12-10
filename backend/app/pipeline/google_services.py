@@ -31,18 +31,27 @@ def credentials() -> Credentials:
     return creds
 
 
-def _worksheet():
+def _worksheet(tab: str | None = None, columns: list[str] | None = None):
+    """The log tab; a tab that does not exist yet is created with `columns` as its header."""
     s = get_settings()
-    return gspread.authorize(credentials()).open_by_key(s.google_sheet_id).worksheet(s.google_sheet_tab)
+    book = gspread.authorize(credentials()).open_by_key(s.google_sheet_id)
+    try:
+        return book.worksheet(tab or s.google_sheet_tab)
+    except gspread.WorksheetNotFound:
+        if not columns:
+            raise
+        ws = book.add_worksheet(tab, rows=1000, cols=len(columns))
+        ws.append_row(columns, value_input_option="RAW")
+        return ws
 
 
-def read_posts() -> list[dict]:
-    return _worksheet().get_all_records()
+def read_posts(tab: str | None = None, columns: list[str] | None = None) -> list[dict]:
+    return _worksheet(tab, columns).get_all_records()
 
 
-def append_posts(rows: list[dict]) -> None:
-    ws = _worksheet()
-    header = ws.row_values(1) or SHEET_COLUMNS
+def append_posts(rows: list[dict], tab: str | None = None, columns: list[str] | None = None) -> None:
+    ws = _worksheet(tab, columns)
+    header = ws.row_values(1) or columns or SHEET_COLUMNS
     ws.append_rows([[str(r.get(col, "")) for col in header] for r in rows], value_input_option="RAW")
 
 

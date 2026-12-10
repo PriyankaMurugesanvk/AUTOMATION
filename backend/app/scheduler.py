@@ -56,14 +56,21 @@ def catch_up() -> None:
 
 
 def start_scheduler() -> BackgroundScheduler | None:
+    from .pg360.runner import scheduled_post as pg360_post
+
     s = get_settings()
-    if not s.auto_post:
-        log.info("AUTO_POST is off: no scheduled posts")
+    if not s.auto_post and not s.pg360_auto_post:
+        log.info("AUTO_POST and PG360_AUTO_POST are off: no scheduled posts")
         return None
     scheduler = BackgroundScheduler(timezone=s.timezone)
-    for hour in (9, 17):
-        scheduler.add_job(scheduled_post, CronTrigger(hour=hour, minute=0), misfire_grace_time=600, coalesce=True)
+    if s.auto_post:
+        for hour in (9, 17):
+            scheduler.add_job(scheduled_post, CronTrigger(hour=hour, minute=0), misfire_grace_time=600, coalesce=True)
+        threading.Thread(target=catch_up, daemon=True).start()
+        log.info("Scheduler on: tech news at 09:00 and 17:00 %s", s.timezone)
+    if s.pg360_auto_post:
+        for hour in (10, 18):
+            scheduler.add_job(pg360_post, CronTrigger(hour=hour, minute=0), misfire_grace_time=600, coalesce=True)
+        log.info("Scheduler on: PG360 at 10:00 and 18:00 %s", s.timezone)
     scheduler.start()
-    threading.Thread(target=catch_up, daemon=True).start()
-    log.info("Scheduler on: posts at 09:00 and 17:00 %s", s.timezone)
     return scheduler
