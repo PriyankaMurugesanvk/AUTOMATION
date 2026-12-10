@@ -44,11 +44,10 @@ def _logo(g: str) -> str:
 
 
 def _wordmark(color=WHITE, sub=PEACH) -> list[str]:
-    """Logo in both top corners, with the name beside the left one."""
+    """Logo in the top-left corner, with the name beside it."""
     x = X + LOGO + 24
     return [
         _logo("north_west"),
-        _logo("north_east"),
         text("PG360", 52, color, x, LOGO_Y + 16, bold=True),
         text("PG & HOSTEL MANAGEMENT", 20, sub, x, LOGO_Y + 78, bold=True),
     ]
