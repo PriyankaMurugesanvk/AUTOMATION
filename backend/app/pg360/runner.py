@@ -58,6 +58,13 @@ def slot_already_posted() -> bool:
     return any(str(r.get("date", "")).strip() == date and slot_of(r.get("time_slot")) == slot for r in read_posted())
 
 
+def send_email(subject: str, body: str) -> None:
+    """To pg360software@gmail.com, sent from that account's own login when it exists."""
+    s = get_settings()
+    sender = s.pg360_google_token_file if s.path(s.pg360_google_token_file).exists() else None
+    google_services.send_email(subject, body, to=s.pg360_notify_email, sender_token=sender)
+
+
 def _success_email(run: dict) -> tuple[str, str]:
     r, p = run["result"], run["post"]
     esc = html.escape
@@ -171,7 +178,7 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
             raise RuntimeError(" | ".join(errors))
 
         run["status"] = "published"
-        google_services.send_email(*_success_email(run), to=s.pg360_notify_email)
+        send_email(*_success_email(run))
         step("Send email", "success email sent")
         return run
 
@@ -182,7 +189,7 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
         log.error("PG360 run %s failed: %s\n%s", run["id"], e, traceback.format_exc())
         if mode == "publish":
             try:
-                google_services.send_email(*_failure_email(run), to=s.pg360_notify_email)
+                send_email(*_failure_email(run))
             except Exception as mail_error:  # noqa: BLE001
                 log.error("Could not send the failure email: %s", mail_error)
         return run

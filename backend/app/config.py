@@ -50,8 +50,10 @@ class Settings(BaseSettings):
     pg360_instagram_business_account_id: str = ""
     pg360_brand_handle: str = "@pg360_official"
     pg360_sheet_tab: str = "PG360 Posts"
-    # Success and failure emails for every PG360 post
+    # Success and failure emails for every PG360 post, sent from the PG360 Gmail account's own login
+    # (python -m app.google_login --pg360). Without that token they fall back to the main login.
     pg360_notify_email: str = "pg360software@gmail.com"
+    pg360_google_token_file: str = "pg360_google_token.json"
 
     def path(self, name: str) -> Path:
         p = Path(name)

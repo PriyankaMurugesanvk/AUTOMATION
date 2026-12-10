@@ -63,7 +63,11 @@ jobs:
       - name: Google login from secret
         env:
           GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
-        run: if [ -n "$GOOGLE_TOKEN_JSON" ]; then printf '%s' "$GOOGLE_TOKEN_JSON" > google_token.json; fi
+          # Send-only login of pg360software@gmail.com, so PG360 emails come from that account
+          PG360_GOOGLE_TOKEN_JSON: ${{ secrets.PG360_GOOGLE_TOKEN_JSON }}
+        run: |
+          if [ -n "$GOOGLE_TOKEN_JSON" ]; then printf '%s' "$GOOGLE_TOKEN_JSON" > google_token.json; fi
+          if [ -n "$PG360_GOOGLE_TOKEN_JSON" ]; then printf '%s' "$PG360_GOOGLE_TOKEN_JSON" > pg360_google_token.json; fi
 
       - name: Run
         env:
@@ -80,6 +84,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Remove Google token
+      - name: Remove Google tokens
         if: always()
-        run: rm -f google_token.json
+        run: rm -f google_token.json pg360_google_token.json
