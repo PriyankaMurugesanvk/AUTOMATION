@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     pg360_notify_email: str = "pg360software@gmail.com"
     pg360_google_token_file: str = "pg360_google_token.json"
 
+    # LinkedIn company page. Posting is on once the app keys and a login (python -m app.linkedin_login) exist.
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    linkedin_org_id: str = "109887453"
+    linkedin_token_file: str = "linkedin_token.json"
+    # Lets GitHub Actions log in without the token file (the refresh token lasts a year)
+    linkedin_refresh_token: str = ""
+    # LinkedIn API version (YYYYMM). Older versions are tried if this one is not live.
+    linkedin_version: str = "202611"
+
     def path(self, name: str) -> Path:
         p = Path(name)
         return p if p.is_absolute() else BACKEND_DIR / p

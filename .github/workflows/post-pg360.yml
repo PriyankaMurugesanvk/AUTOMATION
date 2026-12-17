@@ -42,6 +42,10 @@ jobs:
       PG360_META_ACCESS_TOKEN: ${{ secrets.PG360_META_ACCESS_TOKEN }}
       PG360_INSTAGRAM_BUSINESS_ACCOUNT_ID: ${{ secrets.PG360_INSTAGRAM_BUSINESS_ACCOUNT_ID }}
       PG360_FACEBOOK_PAGE_ID: "1566955163157397"
+      # LinkedIn company page: posting turns on once these secrets exist
+      LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+      LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
+      LINKEDIN_REFRESH_TOKEN: ${{ secrets.LINKEDIN_REFRESH_TOKEN }}
       SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       CLOUDINARY_CLOUD_NAME: automationwithcode
