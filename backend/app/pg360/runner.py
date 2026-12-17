@@ -1,7 +1,8 @@
 """Runs one PG360 post and records each step in the same run log as the tech news posts.
 
 mode "preview" writes the post and builds the image but never posts, logs to the Sheet or sends email.
-mode "publish" posts to the PG360 Instagram and Facebook Page, logs to the "PG360 Posts" tab and emails the result.
+mode "publish" posts to the PG360 Instagram, Facebook Page and (once logged in) LinkedIn page, logs to the
+"PG360 Posts" tab and emails the result.
 """
 import html
 import logging
@@ -10,7 +11,7 @@ import traceback
 import uuid
 
 from ..config import get_settings
-from ..pipeline import google_services
+from ..pipeline import google_services, linkedin
 from ..pipeline.meta import MetaClient
 from ..pipeline.runner import Mode, _now, _save_run
 from ..pipeline.timeutil import now_local, slot_of, today_str
@@ -49,8 +50,18 @@ def check() -> dict:
         client.close()
     if ig and ig.get("id") == s.instagram_business_account_id:
         raise RuntimeError("This Page is linked to the tech news Instagram account, not PG360's.")
-    return {"facebook_page": page.get("name"), "facebook_page_id": s.pg360_facebook_page_id,
-            "instagram": ig.get("username") if ig else None, "instagram_business_account_id": ig.get("id") if ig else None}
+    result = {"facebook_page": page.get("name"), "facebook_page_id": s.pg360_facebook_page_id,
+              "instagram": ig.get("username") if ig else None,
+              "instagram_business_account_id": ig.get("id") if ig else None}
+    if linkedin.is_configured():
+        li = linkedin.LinkedInClient()
+        try:
+            result.update(li.check())
+        finally:
+            li.close()
+    else:
+        result["linkedin_page"] = "not set up (python -m app.linkedin_login)"
+    return result
 
 
 def slot_already_posted() -> bool:
@@ -71,8 +82,12 @@ def _success_email(run: dict) -> tuple[str, str]:
     body = (
         f"<h2>&#9989; PG360 posted</h2>"
         f"<p><b>Date:</b> {run['date']} &nbsp; <b>Slot:</b> {run['time_slot']} &nbsp; <b>Type:</b> {run['post_type']}</p>"
-        f"<p><b>Instagram:</b> <a href=\"{r['ig_permalink']}\">{r['ig_permalink']}</a></p>"
-        f"<p><b>Facebook:</b> <a href=\"{r['fb_permalink']}\">{r['fb_permalink']}</a></p>"
+        + "".join(
+            f"<p><b>{name}:</b> <a href=\"{link}\">{link}</a></p>"
+            for name, link in (("Instagram", r["ig_permalink"]), ("Facebook", r["fb_permalink"]),
+                               ("LinkedIn", r.get("li_permalink", "")))
+            if link
+        ) +
         f"<p><img src=\"{run['slides'][0]}\" width=\"360\"></p>"
         f"<p><b>{esc(p['headline'])}</b><br>{esc(run['caption']).replace(chr(10), '<br>')}</p>"
     )
@@ -142,7 +157,15 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
             step("Publish Instagram", "skipped: PG360_INSTAGRAM_BUSINESS_ACCOUNT_ID is not set")
         result: dict = {}
         errors = []
+        li = None
         try:
+            if linkedin.is_configured():
+                try:
+                    li = linkedin.LinkedInClient()
+                    platforms.append(("LinkedIn", li.publish_image))
+                except Exception as e:  # noqa: BLE001 - the LinkedIn login failed; still post elsewhere
+                    errors.append(f"LinkedIn: {e}")
+                    step("Publish LinkedIn", f"FAILED: {e}")
             for platform, publish in platforms:
                 try:
                     r = publish(image, run["caption"])
@@ -153,17 +176,21 @@ def run_pg360(mode: Mode = "preview", trigger: str = "manual", post_type: str | 
                     step(f"Publish {platform}", f"FAILED: {e}")
         finally:
             meta.close()
+            if li:
+                li.close()
 
-        ig, fb = result.get("Instagram", {}), result.get("Facebook", {})
+        ig, fb, ln = result.get("Instagram", {}), result.get("Facebook", {}), result.get("LinkedIn", {})
         run["result"] = {
             "ig_permalink": ig.get("permalink", ""), "fb_permalink": fb.get("permalink", ""),
-            "ig_post_id": ig.get("post_id", ""), "fb_post_id": fb.get("post_id", ""), "sheet_logged": False,
+            "li_permalink": ln.get("permalink", ""),
+            "ig_post_id": ig.get("post_id", ""), "fb_post_id": fb.get("post_id", ""),
+            "li_post_id": ln.get("post_id", ""), "sheet_logged": False,
         }
         rows = [
             {"date": run["date"], "time_slot": plan["slot"], "platform": p, "post_id": d.get("post_id", ""),
              "permalink": d.get("permalink", ""), "type": plan["type"], "topic": plan["topic"]["id"],
              "headline": post["headline"]}
-            for p, d in (("Instagram", ig), ("Facebook", fb))
+            for p, d in (("Instagram", ig), ("Facebook", fb), ("LinkedIn", ln))
             if d.get("post_id")
         ]
         try:
